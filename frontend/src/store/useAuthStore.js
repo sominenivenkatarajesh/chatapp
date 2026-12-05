@@ -140,7 +140,19 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  updateChatSettings: async (friendId, data) => {
+  previewChatSettings: (friendId, partialData) => {
+    set((state) => {
+      if (!state.authUser) return state;
+      const existing = state.authUser.chatSettings?.[friendId] || {};
+      const newSettings = {
+        ...state.authUser.chatSettings,
+        [friendId]: { ...existing, ...partialData },
+      };
+      return { authUser: { ...state.authUser, chatSettings: newSettings } };
+    });
+  },
+
+  updateChatSettings: async (friendId, data, options = {}) => {
     try {
       const res = await axiosInstance.post(`/users/chat-settings/${friendId}`, data);
       set((state) => {
@@ -148,9 +160,46 @@ export const useAuthStore = create((set, get) => ({
         const newSettings = { ...state.authUser.chatSettings, [friendId]: res.data };
         return { authUser: { ...state.authUser, chatSettings: newSettings } };
       });
-      toast.success("Chat settings updated!");
+      if (!options.silent) {
+        toast.success("Chat settings updated!");
+      }
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to update chat settings");
+    }
+  },
+
+  clearSocialNotifications: async () => {
+    try {
+      await axiosInstance.delete("/users/notifications");
+      set((state) => {
+        if (!state.authUser) return state;
+        return {
+          authUser: {
+            ...state.authUser,
+            socialNotifications: [],
+          },
+        };
+      });
+    } catch (error) {
+      console.error("Failed to clear social notifications:", error);
+    }
+  },
+
+  markSocialNotificationsRead: async () => {
+    try {
+      const res = await axiosInstance.post("/users/notifications/mark-read");
+      set((state) => {
+        if (!state.authUser) return state;
+        return {
+          authUser: {
+            ...state.authUser,
+            friendRequests: res.data.friendRequests,
+            socialNotifications: res.data.socialNotifications,
+          },
+        };
+      });
+    } catch (error) {
+      console.error("Failed to mark social notifications read:", error);
     }
   },
 
@@ -189,23 +238,30 @@ export const useAuthStore = create((set, get) => ({
       get().checkAuth(); // Refresh user data to show the request
     });
 
+    socket.on("friendRequestCancelled", () => {
+      get().checkAuth();
+    });
+
     socket.on("friendRequestAccepted", ({ username }) => {
       toast.success(`You and ${username} have become friends!`);
       get().checkAuth(); // Refresh user data to update friend list
     });
 
     socket.on("friendRequestRejected", ({ username }) => {
-      toast.error(`${username} rejected your friend request.`);
+      toast.error(`${username} declined your friend request.`);
       get().checkAuth();
     });
   },
 
   disconnectSocket: () => {
-    if (get().socket?.connected) {
-      get().socket.off("newFriendRequest");
-      get().socket.off("friendRequestAccepted");
-      get().socket.off("friendRequestRejected");
-      get().socket.disconnect();
+    const socket = get().socket;
+    if (socket) {
+      socket.off("newFriendRequest");
+      socket.off("friendRequestCancelled");
+      socket.off("friendRequestAccepted");
+      socket.off("friendRequestRejected");
+      if (socket.connected) socket.disconnect();
+      set({ socket: null, onlineUsers: [] });
     }
   },
 }));

@@ -45,6 +45,9 @@ export const signup = async (req, res) => {
         username: newUser.username,
         email: newUser.email,
         profilePic: newUser.profilePic,
+        friends: newUser.friends || [],
+        friendRequests: newUser.friendRequests || [],
+        socialNotifications: newUser.socialNotifications || [],
         token,
       });
     } else {
@@ -71,7 +74,9 @@ export const login = async (req, res) => {
         { email: { $regex: `^${escapedIdentifier}$`, $options: 'i' } },
         { phoneNumber: identifier }
       ]
-    });
+    })
+      .populate("friendRequests.from", "username email profilePic")
+      .populate("socialNotifications.from", "username email profilePic");
 
     if (!user) {
       return res.status(400).json({ message: "Invalid credentials" });
@@ -89,6 +94,10 @@ export const login = async (req, res) => {
       username: user.username,
       email: user.email,
       profilePic: user.profilePic,
+      friends: user.friends || [],
+      friendRequests: user.friendRequests || [],
+      socialNotifications: user.socialNotifications || [],
+      chatSettings: user.chatSettings || {},
       token,
     });
   } catch (error) {

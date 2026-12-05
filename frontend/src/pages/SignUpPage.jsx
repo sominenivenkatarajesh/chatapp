@@ -1,12 +1,40 @@
 import { useState } from "react";
 import { useAuthStore } from "../store/useAuthStore";
-import { Eye, EyeOff, Loader2, Lock, Mail, MessageSquare, User, Phone } from "lucide-react";
+import {
+  AtSign,
+  Check,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  Sparkles,
+  User,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
+import WarmObsidianShell from "../components/auth/WarmObsidianShell";
+import {
+  AuthInput,
+  AuthSelect,
+  PasswordStrengthMeter,
+  PrimaryAuthButton,
+  SocialAuthDivider,
+} from "../components/auth/AuthFormElements";
+
+const VIBE_TAGS = [
+  "Lo-Fi Chill",
+  "Late Night Talks",
+  "Watch Party",
+  "Gaming",
+];
 
 const SignUpPage = () => {
   const [showPassword, setShowPassword] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [selectedVibes, setSelectedVibes] = useState(["Lo-Fi Chill"]);
   const [formData, setFormData] = useState({
     username: "",
     phoneNumber: "",
@@ -16,6 +44,16 @@ const SignUpPage = () => {
   });
 
   const { signup, isSigningUp } = useAuthStore();
+
+  const trimmedUsername = formData.username.trim();
+  const isUsernameAvailableLook =
+    trimmedUsername.length >= 3 && /^[a-zA-Z0-9_.-]+$/.test(trimmedUsername);
+
+  const toggleVibeTag = (tag) => {
+    setSelectedVibes((prev) =>
+      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
+    );
+  };
 
   const validateForm = () => {
     if (!formData.username.trim()) return toast.error("Username is required");
@@ -38,235 +76,222 @@ const SignUpPage = () => {
   };
 
   return (
-    <div className="auth-page">
-      {/* Dynamic Background Glows */}
-      <div className="auth-glow-wrapper">
-        <div className="auth-glow-1"></div>
-        <div className="auth-glow-2"></div>
-      </div>
+    <WarmObsidianShell
+      activeTab="signup"
+      subtitle="Create your profile to chat, spin synced tracks, and meet friends nearby."
+    >
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        {/* Full Name & Username */}
+        <Motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+        >
+          <AuthInput
+            label="Full Name"
+            icon={User}
+            type="text"
+            placeholder="Alex Rivera"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            autoComplete="name"
+          />
 
-      <div className="auth-container">
-        {/* Left side - Form */}
-        <div className="login-section">
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="auth-card glass-morphism shadow-2xl"
-          >
-          {/* LOGO */}
-          <div className="text-center">
-            <div className="flex flex-col items-center gap-4 group">
-              <div
-                className="size-14 rounded-2xl bg-amber-500/15 flex items-center justify-center 
-              group-hover:bg-amber-500/25 transition-all duration-500 group-hover:rotate-6 group-hover:scale-105 border border-amber-500/30 shadow-lg shadow-amber-500/10"
-              >
-                <MessageSquare className="size-7 text-amber-400" />
-              </div>
-              <div className="space-y-1 mt-1">
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-500/90 block">Join Chatly</span>
-                <h1 className="text-3xl font-extrabold tracking-tight text-white">Create Account</h1>
-                <p className="text-zinc-400 text-sm">Join our real-time messaging workspace</p>
-              </div>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="auth-form-wrapper">
-            <div className="auth-input-wrapper">
-              <label className="text-xs uppercase tracking-wider font-bold ml-1 text-zinc-400">Username</label>
-              <div className="input-group">
-                <User className="left-icon" />
-                <input
-                  type="text"
-                  placeholder="johndoe"
-                  value={formData.username}
-                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="auth-input-wrapper">
-              <label className="text-xs uppercase tracking-wider font-bold ml-1 text-zinc-400">Phone Number</label>
-              <div className="input-group">
-                <Phone className="left-icon" />
-                <input
-                  type="text"
-                  placeholder="+1234567890"
-                  value={formData.phoneNumber}
-                  onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="auth-input-wrapper">
-              <label className="text-xs uppercase tracking-wider font-bold ml-1 text-zinc-400">Gender</label>
-              <div className="input-group">
-                <User className="left-icon" />
-                <select
-                  value={formData.gender}
-                  onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                  required
-                >
-                  <option value="" disabled className="text-zinc-500 bg-zinc-800">Select gender</option>
-                  <option value="male" className="bg-zinc-800">Male</option>
-                  <option value="female" className="bg-zinc-800">Female</option>
-                  <option value="other" className="bg-zinc-800">Other</option>
-                  <option value="prefer_not_to_say" className="bg-zinc-800">Prefer not to say</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="auth-input-wrapper">
-              <label className="text-xs uppercase tracking-wider font-bold ml-1 text-zinc-400">Email Address</label>
-              <div className="input-group">
-                <Mail className="left-icon" />
-                <input
-                  type="email"
-                  placeholder="you@example.com"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="auth-input-wrapper">
-              <label className="text-xs uppercase tracking-wider font-bold ml-1 text-zinc-400">Password</label>
-              <div className="input-group has-right">
-                <Lock className="left-icon" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  required
-                />
-                <button
-                  type="button"
-                  className="right-icon"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                </button>
-              </div>
-            </div>
-
-            <button 
-              type="submit" 
-              className="btn btn-primary auth-submit-btn" 
-              disabled={isSigningUp}
-            >
-              {isSigningUp ? (
-                <>
-                  <Loader2 className="size-5 animate-spin mr-2" />
-                  Creating Account...
-                </>
+          <AuthInput
+            label="Username"
+            icon={AtSign}
+            type="text"
+            placeholder="johndoe"
+            value={formData.username}
+            onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+            autoComplete="username"
+            required
+            labelRight={
+              trimmedUsername.length > 0 ? (
+                isUsernameAvailableLook ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
+                    <Check className="size-3" />
+                    @available
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-medium text-amber-400/90">
+                    min 3 chars
+                  </span>
+                )
               ) : (
-                "Create Account"
-              )}
-            </button>
-          </form>
+                <span className="text-[10px] font-medium text-zinc-500">@available</span>
+              )
+            }
+          />
+        </Motion.div>
 
-          <div className="mt-6 text-center text-sm text-zinc-400">
-            Already have an account?{" "}
-            <Link to="/login" className="font-semibold text-amber-400 hover:text-amber-300 transition-colors">
-              Sign in
-            </Link>
-          </div>
-        </motion.div>
-      </div>
+        {/* Phone Number & Gender (required by existing auth API) */}
+        <Motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+        >
+          <AuthInput
+            label="Phone Number"
+            icon={Phone}
+            type="text"
+            placeholder="+1234567890"
+            value={formData.phoneNumber}
+            onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+            autoComplete="tel"
+            required
+          />
 
-        {/* Right Side - Visual Interactive Chat Mockup */}
-        <div className="preview-section">
-          <div className="mockup-container">
-          {/* Mock Chat Dashboard Window */}
-          <motion.div 
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="chat-preview glass-morphism"
+          <AuthSelect
+            label="Gender"
+            icon={User}
+            value={formData.gender}
+            onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+            required
           >
-            {/* Header */}
-            <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <div className="size-10 rounded-2xl bg-gradient-to-br from-zinc-800 to-amber-950/80 flex items-center justify-center font-bold font-mono text-amber-300 text-sm border border-amber-500/20">
-                    SJ
-                  </div>
-                  <span className="absolute bottom-0.5 right-0.5 size-2.5 bg-emerald-500 rounded-full border-2 border-bg shadow-[0_0_6px_rgba(16,185,129,0.8)]" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-sm">Sarah Jenkins</h3>
-                  <p className="text-emerald-400 text-xs font-semibold flex items-center gap-1">
-                    <span className="size-1.5 rounded-full bg-emerald-500 animate-ping inline-block" /> Active now
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-white/10" />
-                <div className="w-2.5 h-2.5 rounded-full bg-white/10" />
-              </div>
-            </div>
+            <option value="" disabled className="bg-[#18181D] text-zinc-500">
+              Select gender
+            </option>
+            <option value="male" className="bg-[#18181D] text-white">
+              Male
+            </option>
+            <option value="female" className="bg-[#18181D] text-white">
+              Female
+            </option>
+            <option value="other" className="bg-[#18181D] text-white">
+              Other
+            </option>
+            <option value="prefer_not_to_say" className="bg-[#18181D] text-white">
+              Prefer not to say
+            </option>
+          </AuthSelect>
+        </Motion.div>
 
-            {/* Chat Messages Panel */}
-            <div className="p-6 space-y-4 bg-black/10">
-              {/* Incoming Message */}
-              <div className="flex gap-3 items-end">
-                <div className="size-8 rounded-xl bg-zinc-800 flex items-center justify-center text-xs font-bold font-mono text-amber-200 border border-white/5">
-                  SJ
-                </div>
-                <div className="bg-zinc-900/90 p-4 rounded-2xl rounded-bl-sm max-w-[80%] border border-white/10 shadow-md">
-                  <p className="text-zinc-200 text-sm leading-relaxed">
-                    Hey! Did you check out the new design update? It looks incredible! 🔥
-                  </p>
-                  <span className="text-xs text-zinc-500 font-semibold block text-right mt-1.5">09:41 AM</span>
-                </div>
-              </div>
+        {/* Email */}
+        <Motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <AuthInput
+            label="Email"
+            icon={Mail}
+            type="email"
+            placeholder="you@example.com"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            autoComplete="email"
+            required
+          />
+        </Motion.div>
 
-              {/* Outgoing Message */}
-              <div className="flex gap-3 items-end justify-end">
-                <div className="bg-gradient-to-br from-amber-600 to-amber-700 p-4 rounded-2xl rounded-br-sm max-w-[80%] border border-white/10 shadow-md">
-                  <p className="text-white text-sm leading-relaxed font-normal">
-                    Oh wow! Just signing in. The warm amber palette and smooth micro-animations feel top-tier! 🚀
-                  </p>
-                  <span className="text-xs text-amber-200/80 font-semibold block text-right mt-1.5">09:42 AM</span>
-                </div>
-              </div>
+        {/* Password + 3-bar strength indicator */}
+        <Motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <AuthInput
+            label="Password"
+            icon={Lock}
+            type={showPassword ? "text" : "password"}
+            placeholder="••••••••"
+            value={formData.password}
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            autoComplete="new-password"
+            required
+            rightSlot={
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="text-zinc-500 hover:text-amber-400 transition-colors cursor-pointer p-1"
+              >
+                {showPassword ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+              </button>
+            }
+          />
+          <PasswordStrengthMeter password={formData.password} />
+        </Motion.div>
 
-              {/* Incoming Message 2 */}
-              <div className="flex gap-3 items-end">
-                <div className="size-8 rounded-xl bg-zinc-800 flex items-center justify-center text-xs font-bold font-mono text-amber-200 border border-white/5">
-                  SJ
-                </div>
-                <div className="bg-zinc-900/90 p-4 rounded-2xl rounded-bl-sm max-w-[80%] border border-white/10 shadow-md">
-                  <p className="text-zinc-200 text-sm leading-relaxed">
-                    Exactly! Real-time messaging has never felt this refined. Welcome back!
-                  </p>
-                  <span className="text-xs text-zinc-500 font-semibold block text-right mt-1.5">09:42 AM</span>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-          
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="preview-content"
-          >
-            <h2>Start Chatting.</h2>
-            <p>
-              Experience the next generation of beautiful, secure, real-time messaging.
-            </p>
-          </motion.div>
+        {/* Optional Quick-Select Vibe Tags */}
+        <Motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.26, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-2 pt-0.5"
+        >
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.11em] text-zinc-400 flex items-center gap-1.5">
+              <Sparkles className="size-3 text-amber-400" />
+              Vibe Tags
+            </span>
+            <span className="text-[10px] font-medium text-zinc-500">Optional</span>
           </div>
-        </div>
-      </div>
-    </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {VIBE_TAGS.map((tag) => {
+              const isSelected = selectedVibes.includes(tag);
+              return (
+                <Motion.button
+                  key={tag}
+                  type="button"
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => toggleVibeTag(tag)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${isSelected
+                    ? "bg-amber-500/15 border-amber-500/45 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.18)]"
+                    : "bg-[#18181D] border-[#27272A] text-zinc-400 hover:text-zinc-200 hover:border-zinc-600"
+                    }`}
+                >
+                  {tag}
+                </Motion.button>
+              );
+            })}
+          </div>
+        </Motion.div>
+
+        {/* Submit CTA */}
+        <Motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="pt-1.5"
+        >
+          <PrimaryAuthButton type="submit" disabled={isSigningUp}>
+            {isSigningUp ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                <span>Creating Account...</span>
+              </>
+            ) : (
+              <span>Create Account</span>
+            )}
+          </PrimaryAuthButton>
+        </Motion.div>
+      </form>
+
+      <Motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.34, ease: [0.22, 1, 0.36, 1] }}
+        className="mt-4 space-y-4"
+      >
+        <SocialAuthDivider />
+
+        <p className="text-center text-xs sm:text-sm text-zinc-400">
+          Already have an account?{" "}
+          <Link
+            to="/login"
+            className="font-semibold text-amber-400 hover:text-amber-300 transition-colors"
+          >
+            Sign in
+          </Link>
+        </p>
+      </Motion.div>
+    </WarmObsidianShell>
   );
 };
 
 export default SignUpPage;
-

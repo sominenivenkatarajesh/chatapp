@@ -1,4 +1,4 @@
-import { Phone, Video, ArrowLeft, Search, Music } from "lucide-react";
+import { Phone, Video, ArrowLeft, Music, SlidersHorizontal } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
 import { useCallStore } from "../store/useCallStore";
@@ -19,14 +19,22 @@ const ChatHeader = ({ onProfileClick }) => {
     }
   };
 
-  const handleMusicInvite = () => {
-    const { roomId, createRoom, inviteUser } = useMusicStore.getState();
-    if (!roomId) {
-      createRoom();
+  const handleMusicInvite = async () => {
+    const { roomId, createRoom, inviteUser, inviteGroup } = useMusicStore.getState();
+    let currentRoomId = roomId;
+    if (!currentRoomId) {
+      currentRoomId = await createRoom();
+    } else {
+      useMusicStore.setState({ isPlayerOpen: true });
     }
-    setTimeout(() => {
-      inviteUser(selectedUser._id);
-    }, 100);
+
+    if (!currentRoomId) return;
+
+    if (selectedUser.isGroup) {
+      inviteGroup(selectedUser.members, currentRoomId);
+    } else {
+      inviteUser(selectedUser._id, currentRoomId);
+    }
   };
 
   const isOnline = onlineUsers?.includes(selectedUser._id);
@@ -85,6 +93,9 @@ const ChatHeader = ({ onProfileClick }) => {
         </button>
         <button className="p-2 sm:p-2.5 rounded-xl hover:bg-amber-500/15 hover:text-amber-400 transition-all" onClick={handleMusicInvite} title="Listen to Music Together">
           <Music className="size-4.5 sm:size-5" />
+        </button>
+        <button className="p-2 sm:p-2.5 rounded-xl hover:bg-white/10 hover:text-amber-400 transition-all" onClick={onProfileClick} title="Chat Background & Contact Info">
+          <SlidersHorizontal className="size-4 sm:size-[18px]" />
         </button>
       </div>
     </div>

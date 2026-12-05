@@ -6,6 +6,8 @@ import toast from "react-hot-toast";
 export const useMusicStore = create((set, get) => ({
   roomId: null,
   hostId: null,
+  coAdmins: [],
+  members: [],
   queue: [],
   isPlaying: false,
   currentTime: 0,
@@ -32,6 +34,8 @@ export const useMusicStore = create((set, get) => ({
       if (get().roomId === state.roomId) {
         set({
           hostId: state.host,
+          coAdmins: state.coAdmins || [],
+          members: state.members || [],
           queue: state.queue,
           isPlaying: state.isPlaying,
           currentTime: state.currentTime,
@@ -40,9 +44,22 @@ export const useMusicStore = create((set, get) => ({
       }
     });
 
-    socket.on("musicRoomClosed", () => {
-      toast("The music room was closed by the host", { icon: "📻" });
+    socket.on("musicRoomClosed", (data) => {
+      toast(data?.message || "The music room was closed", { icon: "📻" });
       get().leaveRoom();
+    });
+
+    socket.on("kickedFromMusicRoom", ({ message }) => {
+      toast.error(message || "You were removed from the music room");
+      get().leaveRoom();
+    });
+
+    socket.on("musicPermissionUpdated", ({ hasPermission }) => {
+      if (hasPermission) {
+        toast.success("You were granted Co-Admin permissions! You can now control songs and manage members.", { icon: "⭐" });
+      } else {
+        toast("Your Co-Admin permissions were revoked", { icon: "ℹ️" });
+      }
     });
 
     socket.on("musicRoomInvite", ({ roomId, from, name }) => {
@@ -51,23 +68,33 @@ export const useMusicStore = create((set, get) => ({
   },
 
   createRoom: () => {
-    const socket = useAuthStore.getState().socket;
-    const authUser = useAuthStore.getState().authUser;
-    if (!socket) return;
-    
-    get().setupSocketListeners();
-    socket.emit("createMusicRoom", { name: authUser.username }, (response) => {
-      set({ roomId: response.roomId, hostId: authUser._id, isPlayerOpen: true });
-      toast.success("Music room created!");
+    return new Promise((resolve) => {
+      const socket = useAuthStore.getState().socket;
+      const authUser = useAuthStore.getState().authUser;
+      if (!socket) return resolve(null);
+      
+      get().setupSocketListeners();
+      socket.emit("createMusicRoom", { name: authUser.username, user: authUser }, (response) => {
+        set({ 
+          roomId: response.roomId, 
+          hostId: authUser._id, 
+          coAdmins: [],
+          members: [{ userId: authUser._id, username: authUser.username, profilePic: authUser.profilePic || "" }],
+          isPlayerOpen: true 
+        });
+        toast.success("Music room created!");
+        resolve(response.roomId);
+      });
     });
   },
 
   joinRoom: (roomId) => {
     const socket = useAuthStore.getState().socket;
+    const authUser = useAuthStore.getState().authUser;
     if (!socket) return;
     
     get().setupSocketListeners();
-    socket.emit("joinMusicRoom", { roomId });
+    socket.emit("joinMusicRoom", { roomId, user: authUser });
     set({ roomId, isPlayerOpen: true, inviteData: null });
     toast.success("Joined music room");
   },
@@ -81,6 +108,8 @@ export const useMusicStore = create((set, get) => ({
     set({
       roomId: null,
       hostId: null,
+      coAdmins: [],
+      members: [],
       queue: [],
       isPlaying: false,
       currentTime: 0,
@@ -162,6 +191,16 @@ export const useMusicStore = create((set, get) => ({
     }
   },
 
+  playSongNow: (video) => {
+    const socket = useAuthStore.getState().socket;
+    const { roomId } = get();
+    if (socket && roomId) {
+      socket.emit("playSongNow", { roomId, video });
+      set({ currentVideo: video, isPlaying: true, currentTime: 0 });
+      toast.success("Playing track now");
+    }
+  },
+
   playNext: () => {
     const socket = useAuthStore.getState().socket;
     const { roomId } = get();
@@ -179,19 +218,70 @@ export const useMusicStore = create((set, get) => ({
     }
   },
 
-  inviteUser: (userId) => {
+  inviteUser: (userId, targetRoomId) => {
     const socket = useAuthStore.getState().socket;
     const authUser = useAuthStore.getState().authUser;
-    const { roomId } = get();
-    if (socket && roomId) {
+    const currentRoomId = targetRoomId || get().roomId;
+    if (socket && currentRoomId) {
       socket.emit("inviteToMusicRoom", {
         userToInvite: userId,
-        roomId,
+        roomId: currentRoomId,
         from: authUser._id,
         name: authUser.username
       });
       toast.success("Invite sent!");
     }
+  },
+
+  inviteGroup: (members, targetRoomId) => {
+    const socket = useAuthStore.getState().socket;
+    const authUser = useAuthStore.getState().authUser;
+    const currentRoomId = targetRoomId || get().roomId;
+    if (!socket || !currentRoomId || !members) return;
+
+    let count = 0;
+    members.forEach((member) => {
+      const memberId = typeof member === "object" ? (member._id || member.id) : member;
+      if (memberId && memberId.toString() !== authUser._id.toString()) {
+        socket.emit("inviteToMusicRoom", {
+          userToInvite: memberId.toString(),
+          roomId: currentRoomId,
+          from: authUser._id,
+          name: authUser.username
+        });
+        count++;
+      }
+    });
+    if (count > 0) {
+      toast.success(`Invited ${count} group member${count > 1 ? "s" : ""} to Music Room!`);
+    }
+  },
+
+  togglePermission: (targetUserId, hasPermission) => {
+    const socket = useAuthStore.getState().socket;
+    const { roomId } = get();
+    if (socket && roomId) {
+      socket.emit("toggleMusicRoomPermission", { roomId, targetUserId, hasPermission });
+      toast.success(hasPermission ? "Granted Co-Admin permission" : "Revoked Co-Admin permission");
+    }
+  },
+
+  kickMember: (targetUserId) => {
+    const socket = useAuthStore.getState().socket;
+    const { roomId } = get();
+    if (socket && roomId) {
+      socket.emit("kickMusicRoomMember", { roomId, targetUserId });
+      toast.success("Member removed from session");
+    }
+  },
+
+  closeRoom: () => {
+    const socket = useAuthStore.getState().socket;
+    const { roomId } = get();
+    if (socket && roomId) {
+      socket.emit("closeMusicRoom", { roomId });
+    }
+    get().leaveRoom();
   },
 
   clearInvite: () => set({ inviteData: null }),

@@ -74,13 +74,48 @@ const userSchema = new mongoose.Schema(
           enum: ["pending", "accepted", "rejected"],
           default: "pending",
         },
+        seen: {
+          type: Boolean,
+          default: false,
+        },
+      },
+    ],
+    socialNotifications: [
+      {
+        type: {
+          type: String,
+          enum: ["friend_request", "request_accepted", "request_rejected"],
+          required: true,
+        },
+        from: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "User",
+        },
+        message: {
+          type: String,
+          default: "",
+        },
+        read: {
+          type: Boolean,
+          default: false,
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
       },
     ],
     chatSettings: {
       type: Map,
       of: {
         themeColor: { type: String, default: "" },
-        backgroundImage: { type: String, default: "" }
+        backgroundImage: { type: String, default: "" },
+        bgOpacity: { type: Number, default: 0.28 },
+        bgBlur: { type: Number, default: 0 },
+        bgScale: { type: Number, default: 100 },
+        bgPosX: { type: Number, default: 50 },
+        bgPosY: { type: Number, default: 50 },
+        bgGrayscale: { type: Boolean, default: false },
       },
       default: {}
     },

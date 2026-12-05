@@ -30,17 +30,49 @@ export function getReceiverSocketId(userId) {
 // used to store online users
 const userSocketMap = {}; // {userId: socketId}
 const callRooms = {}; // { roomId: Set<userId> }
-const musicRooms = {}; // { roomId: { host: userId, hostName: string, queue: Array, isPlaying: boolean, currentTime: number, currentVideo: Object|null, members: Set<userId> } }
+const musicRooms = {}; // { roomId: { host: userId, hostName: string, queue: Array, isPlaying: boolean, currentTime: number, currentVideo: Object|null, coAdmins: Set<userId>, members: Map<userId, { userId, username, profilePic }> } }
 
 const broadcastMusicRooms = () => {
   const roomsData = Object.entries(musicRooms).map(([roomId, room]) => ({
     roomId,
     host: room.host,
     hostName: room.hostName,
-    membersCount: room.members.size,
+    membersCount: room.members ? room.members.size : 0,
     currentVideo: room.currentVideo,
   }));
   io.emit("updateMusicRooms", roomsData);
+};
+
+const broadcastMusicRoomState = (roomId, excludeUserId = null) => {
+  const room = musicRooms[roomId];
+  if (!room) return;
+  const memberList = Array.from(room.members.values());
+  const coAdminList = Array.from(room.coAdmins || []);
+
+  const statePayload = {
+    roomId,
+    host: room.host,
+    hostName: room.hostName,
+    coAdmins: coAdminList,
+    members: memberList,
+    queue: room.queue,
+    isPlaying: room.isPlaying,
+    currentTime: room.currentTime,
+    currentVideo: room.currentVideo,
+  };
+
+  room.members.forEach((memberInfo, memberId) => {
+    if (excludeUserId && memberId === excludeUserId) return;
+    const sId = getReceiverSocketId(memberId);
+    if (sId) {
+      io.to(sId).emit("musicRoomState", statePayload);
+    }
+  });
+};
+
+const canControlMusicRoom = (room, uId) => {
+  if (!room || !uId) return false;
+  return room.host === uId || (room.coAdmins && room.coAdmins.has(uId));
 };
 
 io.on("connection", (socket) => {
@@ -70,141 +102,181 @@ io.on("connection", (socket) => {
   });
 
   // --- Music Events ---
-  socket.on("createMusicRoom", ({ name }, callback) => {
+  socket.on("createMusicRoom", ({ name, user }, callback) => {
     let roomId;
     do {
       roomId = Math.floor(100000 + Math.random() * 900000).toString();
     } while (musicRooms[roomId]);
 
+    const initialMembers = new Map();
+    initialMembers.set(userId, {
+      userId,
+      username: user?.username || name || username || "Host",
+      profilePic: user?.profilePic || ""
+    });
+
     musicRooms[roomId] = {
       host: userId,
-      hostName: name || "User",
+      hostName: name || user?.username || username || "Host",
       queue: [],
       isPlaying: false,
       currentTime: 0,
       currentVideo: null,
-      members: new Set([userId])
+      coAdmins: new Set(),
+      members: initialMembers
     };
     broadcastMusicRooms();
     if (typeof callback === "function") callback({ roomId });
   });
 
-  socket.on("joinMusicRoom", ({ roomId }) => {
-    if (musicRooms[roomId]) {
-      musicRooms[roomId].members.add(userId);
-      const sId = getReceiverSocketId(userId);
-      if (sId) {
-        // Send current state to the joining user
-        io.to(sId).emit("musicRoomState", {
-          roomId,
-          host: musicRooms[roomId].host,
-          queue: musicRooms[roomId].queue,
-          isPlaying: musicRooms[roomId].isPlaying,
-          currentTime: musicRooms[roomId].currentTime,
-          currentVideo: musicRooms[roomId].currentVideo
-        });
-      }
+  socket.on("joinMusicRoom", ({ roomId, user }) => {
+    const room = musicRooms[roomId];
+    if (room) {
+      room.members.set(userId, {
+        userId,
+        username: user?.username || username || "Member",
+        profilePic: user?.profilePic || ""
+      });
+      broadcastMusicRoomState(roomId);
       broadcastMusicRooms();
     }
   });
 
   socket.on("leaveMusicRoom", ({ roomId }) => {
-    if (musicRooms[roomId]) {
-      musicRooms[roomId].members.delete(userId);
-      
+    const room = musicRooms[roomId];
+    if (room) {
+      room.members.delete(userId);
+      if (room.coAdmins) room.coAdmins.delete(userId);
+
       // If host leaves, destroy the room
-      if (userId === musicRooms[roomId].host) {
-        // Notify others
-        Array.from(musicRooms[roomId].members).forEach(memberId => {
+      if (userId === room.host) {
+        room.members.forEach((memberInfo, memberId) => {
           const sId = getReceiverSocketId(memberId);
-          if (sId) io.to(sId).emit("musicRoomClosed");
+          if (sId) io.to(sId).emit("musicRoomClosed", { message: "The host left and closed the room." });
         });
         delete musicRooms[roomId];
+      } else {
+        broadcastMusicRoomState(roomId);
       }
       broadcastMusicRooms();
     }
   });
 
-  socket.on("syncMusicState", ({ roomId, isPlaying, currentTime, currentVideo }) => {
-    if (musicRooms[roomId]) {
-      musicRooms[roomId].isPlaying = isPlaying;
-      musicRooms[roomId].currentTime = currentTime;
-      if (currentVideo !== undefined) {
-        musicRooms[roomId].currentVideo = currentVideo;
-      }
-      
-      // Broadcast state to all members EXCEPT sender
-      Array.from(musicRooms[roomId].members).forEach(memberId => {
-        if (memberId !== userId) {
-          const sId = getReceiverSocketId(memberId);
-          if (sId) {
-            io.to(sId).emit("musicRoomState", {
-              roomId,
-              host: musicRooms[roomId].host,
-              queue: musicRooms[roomId].queue,
-              isPlaying,
-              currentTime,
-              currentVideo: musicRooms[roomId].currentVideo
-            });
-          }
-        }
+  socket.on("toggleMusicRoomPermission", ({ roomId, targetUserId, hasPermission }) => {
+    const room = musicRooms[roomId];
+    if (!room) return;
+    // Only host can grant/revoke co-admin permissions
+    if (userId !== room.host) return;
+
+    if (hasPermission) {
+      room.coAdmins.add(targetUserId);
+    } else {
+      room.coAdmins.delete(targetUserId);
+    }
+
+    const targetSocketId = getReceiverSocketId(targetUserId);
+    if (targetSocketId) {
+      io.to(targetSocketId).emit("musicPermissionUpdated", { hasPermission });
+    }
+
+    broadcastMusicRoomState(roomId);
+  });
+
+  socket.on("kickMusicRoomMember", ({ roomId, targetUserId }) => {
+    const room = musicRooms[roomId];
+    if (!room) return;
+    if (!canControlMusicRoom(room, userId)) return;
+    if (targetUserId === room.host) return;
+    // Co-admins cannot kick other co-admins (only host can)
+    if (userId !== room.host && room.coAdmins.has(targetUserId)) return;
+
+    room.members.delete(targetUserId);
+    if (room.coAdmins) room.coAdmins.delete(targetUserId);
+
+    const targetSocketId = getReceiverSocketId(targetUserId);
+    if (targetSocketId) {
+      io.to(targetSocketId).emit("kickedFromMusicRoom", {
+        message: "You were removed from the music room by an admin."
       });
-      broadcastMusicRooms(); // To update the dashboard if current video changed
+    }
+
+    broadcastMusicRoomState(roomId);
+    broadcastMusicRooms();
+  });
+
+  socket.on("closeMusicRoom", ({ roomId }) => {
+    const room = musicRooms[roomId];
+    if (!room) return;
+    if (!canControlMusicRoom(room, userId)) return;
+
+    room.members.forEach((memberInfo, memberId) => {
+      const sId = getReceiverSocketId(memberId);
+      if (sId) {
+        io.to(sId).emit("musicRoomClosed", {
+          message: userId === room.host ? "The host closed the music room." : "A co-admin ended the music session."
+        });
+      }
+    });
+
+    delete musicRooms[roomId];
+    broadcastMusicRooms();
+  });
+
+  socket.on("syncMusicState", ({ roomId, isPlaying, currentTime, currentVideo }) => {
+    const room = musicRooms[roomId];
+    if (room && canControlMusicRoom(room, userId)) {
+      room.isPlaying = isPlaying;
+      room.currentTime = currentTime;
+      if (currentVideo !== undefined) {
+        room.currentVideo = currentVideo;
+      }
+      broadcastMusicRoomState(roomId, userId);
+      broadcastMusicRooms();
     }
   });
 
   socket.on("addSongToQueue", ({ roomId, video }) => {
-    if (musicRooms[roomId]) {
-      musicRooms[roomId].queue.push(video);
+    const room = musicRooms[roomId];
+    if (room) {
+      room.queue.push(video);
       
-      if (!musicRooms[roomId].currentVideo) {
-         musicRooms[roomId].currentVideo = musicRooms[roomId].queue.shift();
+      if (!room.currentVideo) {
+         room.currentVideo = room.queue.shift();
+         room.isPlaying = true;
+         room.currentTime = 0;
       }
 
-      Array.from(musicRooms[roomId].members).forEach(memberId => {
-        const sId = getReceiverSocketId(memberId);
-        if (sId) {
-          io.to(sId).emit("musicRoomState", {
-            roomId,
-            host: musicRooms[roomId].host,
-            queue: musicRooms[roomId].queue,
-            isPlaying: musicRooms[roomId].isPlaying,
-            currentTime: musicRooms[roomId].currentTime,
-            currentVideo: musicRooms[roomId].currentVideo
-          });
-        }
-      });
+      broadcastMusicRoomState(roomId);
+      broadcastMusicRooms();
+    }
+  });
+
+  socket.on("playSongNow", ({ roomId, video }) => {
+    const room = musicRooms[roomId];
+    if (room && canControlMusicRoom(room, userId)) {
+      room.currentVideo = video;
+      room.isPlaying = true;
+      room.currentTime = 0;
+      broadcastMusicRoomState(roomId);
       broadcastMusicRooms();
     }
   });
 
   socket.on("playNextSong", ({ roomId }) => {
-     if (musicRooms[roomId]) {
-        if (musicRooms[roomId].queue.length > 0) {
-           musicRooms[roomId].currentVideo = musicRooms[roomId].queue.shift();
-           musicRooms[roomId].currentTime = 0;
-           musicRooms[roomId].isPlaying = true;
-        } else {
-           musicRooms[roomId].currentVideo = null;
-           musicRooms[roomId].currentTime = 0;
-           musicRooms[roomId].isPlaying = false;
-        }
-
-        Array.from(musicRooms[roomId].members).forEach(memberId => {
-          const sId = getReceiverSocketId(memberId);
-          if (sId) {
-            io.to(sId).emit("musicRoomState", {
-              roomId,
-              host: musicRooms[roomId].host,
-              queue: musicRooms[roomId].queue,
-              isPlaying: musicRooms[roomId].isPlaying,
-              currentTime: musicRooms[roomId].currentTime,
-              currentVideo: musicRooms[roomId].currentVideo
-            });
-          }
-        });
-        broadcastMusicRooms();
-     }
+    const room = musicRooms[roomId];
+    if (room && canControlMusicRoom(room, userId)) {
+      if (room.queue.length > 0) {
+        room.currentVideo = room.queue.shift();
+        room.currentTime = 0;
+        room.isPlaying = true;
+      } else {
+        room.currentVideo = null;
+        room.currentTime = 0;
+        room.isPlaying = false;
+      }
+      broadcastMusicRoomState(roomId);
+      broadcastMusicRooms();
+    }
   });
 
   socket.on("inviteToMusicRoom", ({ userToInvite, roomId, from, name }) => {
@@ -329,16 +401,19 @@ io.on("connection", (socket) => {
     // Remove from music rooms
     let musicRoomsChanged = false;
     for (const [roomId, room] of Object.entries(musicRooms)) {
-      if (room.members.has(userId)) {
+      if (room.members && room.members.has(userId)) {
         room.members.delete(userId);
+        if (room.coAdmins) room.coAdmins.delete(userId);
         
         // If host disconnects, destroy the room
         if (userId === room.host) {
-          Array.from(room.members).forEach(memberId => {
+          room.members.forEach((memberInfo, memberId) => {
             const sId = getReceiverSocketId(memberId);
-            if (sId) io.to(sId).emit("musicRoomClosed");
+            if (sId) io.to(sId).emit("musicRoomClosed", { message: "The host disconnected and closed the room." });
           });
           delete musicRooms[roomId];
+        } else {
+          broadcastMusicRoomState(roomId);
         }
         musicRoomsChanged = true;
       }

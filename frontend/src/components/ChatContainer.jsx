@@ -54,6 +54,12 @@ const ChatContainer = () => {
   const settings = authUser?.chatSettings?.[selectedUser?._id];
   const customBgImage = settings?.backgroundImage;
   const customThemeColor = settings?.themeColor;
+  const bgOpacity = settings?.bgOpacity ?? 0.28;
+  const bgBlur = settings?.bgBlur ?? 0;
+  const bgScale = settings?.bgScale ?? 100;
+  const bgPosX = settings?.bgPosX ?? 50;
+  const bgPosY = settings?.bgPosY ?? 50;
+  const bgGrayscale = settings?.bgGrayscale ?? false;
 
   return (
     <div 
@@ -69,12 +75,24 @@ const ChatContainer = () => {
         />
       )}
 
-      {/* Background Image Overlay */}
+      {/* Adjustable Background Image Overlay */}
       {customBgImage && (
-        <div 
-          className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-[0.04] pointer-events-none transition-all duration-500 mix-blend-luminosity overflow-hidden"
-          style={{ backgroundImage: `url(${customBgImage})` }}
-        />
+        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+          <div
+            className="w-full h-full bg-no-repeat transition-[opacity,filter,background-position,background-size] duration-150"
+            style={{
+              backgroundImage: `url(${customBgImage})`,
+              backgroundSize: bgScale > 100 ? `${bgScale}%` : "cover",
+              backgroundPosition: `${bgPosX}% ${bgPosY}%`,
+              opacity: bgOpacity,
+              filter:
+                `${bgBlur > 0 ? `blur(${bgBlur}px)` : ""} ${
+                  bgGrayscale ? "grayscale(100%)" : ""
+                }`.trim() || "none",
+              transform: bgBlur > 0 ? "scale(1.06)" : "none",
+            }}
+          />
+        </div>
       )}
 
       <ChatHeader onProfileClick={() => setIsSidebarOpen(true)} />

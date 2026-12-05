@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -36,10 +36,12 @@
   --hover-bg: var(--color-surface-light);
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
 }
 
 /* --- Premium Animations & Effects --- */
@@ -590,4 +592,180 @@ body {
   .preview-section {
     display: none;
   }
+}
+
+/* --- Warm Obsidian & Vinyl Auth Experience --- */
+.obsidian-auth-root {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #09090b;
+  color: #ffffff;
+}
+
+.obsidian-glass-surface {
+  background: rgba(18, 18, 22, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(245, 158, 11, 0.18);
+  box-shadow:
+    0 32px 64px -16px rgba(0, 0, 0, 0.85),
+    0 0 48px -12px rgba(245, 158, 11, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.obsidian-input {
+  background-color: #18181d;
+  border: 1px solid #27272a;
+  color: #ffffff;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease;
+}
+
+.obsidian-input::placeholder {
+  color: #71717a;
+}
+
+.obsidian-input:hover:not(:focus):not(:focus-within) {
+  border-color: #3f3f46;
+}
+
+.obsidian-input:focus,
+.obsidian-input:focus-within {
+  outline: none;
+  border-color: #f59e0b;
+  background-color: #1b1b21;
+  box-shadow:
+    0 0 0 3px rgba(245, 158, 11, 0.16),
+    inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.obsidian-cta-btn {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #09090b;
+  font-weight: 700;
+  box-shadow:
+    0 8px 24px -6px rgba(245, 158, 11, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, filter 0.24s ease;
+}
+
+.obsidian-cta-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow:
+    0 14px 32px -6px rgba(245, 158, 11, 0.52),
+    0 0 22px rgba(251, 191, 36, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.obsidian-cta-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+}
+
+.obsidian-cta-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@keyframes vinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-spin-slow {
+  animation: vinylSpin 24s linear infinite;
+  will-change: transform;
+}
+
+.vinyl-spin-mini {
+  animation: vinylSpin 9s linear infinite;
+  will-change: transform;
+}
+
+.vinyl-grooves-bg {
+  background:
+    radial-gradient(circle at center, rgba(245, 158, 11, 0.16) 0%, transparent 46%),
+    repeating-radial-gradient(
+      circle at center,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(255, 255, 255, 0.045) 1px,
+      rgba(10, 10, 14, 0.96) 1.5px,
+      rgba(10, 10, 14, 0.96) 4px
+    ),
+    radial-gradient(circle at center, #141418 0%, #09090b 100%);
+}
+
+.vinyl-specular-sheen {
+  background: conic-gradient(
+    from 25deg at 50% 50%,
+    rgba(251, 191, 36, 0.14) 0deg,
+    transparent 38deg,
+    transparent 145deg,
+    rgba(245, 158, 11, 0.11) 185deg,
+    transparent 225deg,
+    transparent 325deg,
+    rgba(251, 191, 36, 0.14) 360deg
+  );
+}
+
+@keyframes bokehDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(28px, -36px, 0) scale(1.12);
+    opacity: 0.72;
+  }
+}
+
+@keyframes bokehDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(-34px, 26px, 0) scale(1.08);
+    opacity: 0.6;
+  }
+}
+
+@keyframes bokehDriftC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate3d(22px, 30px, 0) scale(1.15);
+    opacity: 0.55;
+  }
+}
+
+.bokeh-orb-a {
+  animation: bokehDriftA 14s ease-in-out infinite;
+}
+.bokeh-orb-b {
+  animation: bokehDriftB 18s ease-in-out infinite;
+}
+.bokeh-orb-c {
+  animation: bokehDriftC 22s ease-in-out infinite;
+}
+
+@keyframes eqPulse {
+  0%, 100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.eq-bar-active {
+  animation: eqPulse var(--eq-dur, 0.8s) ease-in-out infinite;
+  animation-delay: var(--eq-delay, 0s);
+  transform-origin: center;
 }

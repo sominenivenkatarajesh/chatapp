@@ -20,7 +20,10 @@ export const protectRoute = async (req, res, next) => {
       return res.status(401).json({ message: "Unauthorized - Invalid Token" });
     }
 
-    const user = await User.findById(decoded.userId).select("-password").populate("friendRequests.from", "username email profilePic");
+    const user = await User.findById(decoded.userId)
+      .select("-password")
+      .populate("friendRequests.from", "username email profilePic")
+      .populate("socialNotifications.from", "username email profilePic");
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });

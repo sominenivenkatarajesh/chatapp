@@ -3,13 +3,13 @@ import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
 import { useMusicStore } from "../store/useMusicStore";
 import { Music, Play, Plus, Users, Copy, Check, LogOut, Send, Activity, Sparkles, Radio } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import Avatar from "../components/Avatar";
 import EmptyState from "../components/EmptyState";
 
 const MusicPage = () => {
-  const { activeMusicRooms, joinRoom, createRoom, leaveRoom, roomId, inviteUser } = useMusicStore();
+  const { activeMusicRooms, joinRoom, createRoom, leaveRoom, roomId, inviteUser, inviteGroup } = useMusicStore();
   const { authUser } = useAuthStore();
   const { users, getUsers } = useChatStore();
   const [joinInput, setJoinInput] = useState("");
@@ -53,7 +53,7 @@ const MusicPage = () => {
 
         {/* Content Area */}
         <AnimatePresence mode="wait">
-          <motion.div
+          <Motion.div
             key={roomId ? "active-room" : "room-list"}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -64,8 +64,8 @@ const MusicPage = () => {
             {roomId ? (
               <div className="space-y-8">
                 {/* Active Room Dashboard */}
-                <div className="glass-morphism p-6 sm:p-8 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden">
-                  <div className="absolute top-0 w-full h-1 bg-gradient-to-r from-amber-500 to-amber-600 pointer-events-none left-0" />
+                <div className="bg-[#111116] p-6 sm:p-8 rounded-[4px] border border-amber-500/25 shadow-2xl relative overflow-hidden">
+                  <div className="absolute top-0 w-full h-[2px] bg-gradient-to-r from-amber-500 to-amber-600 pointer-events-none left-0" />
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                     <div>
                       <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2">
@@ -77,14 +77,14 @@ const MusicPage = () => {
                       </h2>
                       
                       {/* Monospace Room ID Display */}
-                      <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-black/50 p-2.5 sm:px-4 sm:py-2.5 rounded-2xl border border-white/10">
+                      <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 bg-black/60 p-2.5 sm:px-4 sm:py-2.5 rounded-[4px] border border-white/15">
                         <span className="text-zinc-400 text-xs font-bold uppercase tracking-wider whitespace-nowrap">Room ID</span>
-                        <code className="text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-xl font-mono text-sm sm:text-base font-bold tracking-widest selection:bg-amber-500 selection:text-black">
+                        <code className="text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-[3px] font-mono text-sm sm:text-base font-bold tracking-widest selection:bg-amber-500 selection:text-black">
                           {roomId}
                         </code>
                         <button 
                           onClick={handleCopy}
-                          className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5 border border-white/10"
+                          className="px-3 py-1.5 rounded-[3px] bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white transition-all text-xs font-semibold flex items-center gap-1.5 border border-white/15"
                           title="Copy Room ID"
                         >
                           {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
@@ -95,7 +95,7 @@ const MusicPage = () => {
                     
                     <button 
                       onClick={leaveRoom}
-                      className="px-6 py-3 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white font-bold text-sm transition-all border border-red-500/20 flex items-center gap-2 shadow-lg"
+                      className="px-6 py-3 rounded-[4px] bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white font-bold text-sm transition-all border border-red-500/30 flex items-center gap-2 shadow-lg"
                     >
                       <LogOut size={16} /> Leave Party
                     </button>
@@ -105,26 +105,37 @@ const MusicPage = () => {
                 {/* Invite Friends Section */}
                 <div className="space-y-4">
                   <h3 className="text-lg font-bold flex items-center gap-2 text-white">
-                    <Users size={18} className="text-amber-400" /> Invite Friends to Room
+                    <Users size={18} className="text-amber-400" /> Invite Friends & Groups to Room
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {users.length > 0 ? users.filter(u => !u.isGroup).map(user => (
-                      <div key={user._id} className="glass-morphism p-3.5 rounded-2xl border border-white/10 flex items-center justify-between gap-3 hover:border-amber-500/30 transition-colors">
+                    {users.length > 0 ? users.map(contact => (
+                      <div key={contact._id} className="bg-[#111116] p-3.5 rounded-[4px] border border-white/10 flex items-center justify-between gap-3 hover:border-amber-500/35 transition-colors">
                         <div className="flex items-center gap-3 overflow-hidden min-w-0">
-                          <Avatar user={user} size="sm" />
-                          <span className="font-semibold text-sm text-white truncate">{user.username}</span>
+                          <Avatar user={contact} size="sm" />
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-semibold text-sm text-white truncate">{contact.username || contact.name}</span>
+                            {contact.isGroup && (
+                              <span className="text-[10px] text-amber-400 font-medium">Group ({contact.members?.length || 0} members)</span>
+                            )}
+                          </div>
                         </div>
                         <button 
-                          onClick={() => inviteUser(user._id)}
-                          className="p-2 rounded-xl bg-white/5 hover:bg-amber-500 text-zinc-400 hover:text-black transition-all border border-white/10 hover:border-amber-500 shrink-0"
-                          title="Send Invitation"
+                          onClick={() => {
+                            if (contact.isGroup) {
+                              inviteGroup(contact.members, roomId);
+                            } else {
+                              inviteUser(contact._id, roomId);
+                            }
+                          }}
+                          className="p-2 rounded-[3px] bg-white/5 hover:bg-amber-500 text-zinc-400 hover:text-black transition-all border border-white/15 hover:border-amber-500 shrink-0"
+                          title={contact.isGroup ? "Invite Group" : "Send Invitation"}
                         >
                           <Send size={14} />
                         </button>
                       </div>
                     )) : (
-                      <div className="col-span-full text-zinc-500 p-6 bg-surface rounded-2xl border border-white/5 border-b-white/10 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] text-center text-sm">
-                        No friends available to invite. Add friends from the Social Hub.
+                      <div className="col-span-full text-zinc-500 p-6 bg-[#111116] rounded-[4px] border border-white/10 text-center text-sm">
+                        No friends or groups available to invite. Add friends or create a group in Messages.
                       </div>
                     )}
                   </div>
@@ -136,10 +147,10 @@ const MusicPage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Create Party Card */}
                   <div className="relative group">
-                    <div className="absolute inset-0 bg-amber-500/10 rounded-3xl blur-xl transition-all duration-500 group-hover:opacity-100 opacity-40"></div>
-                    <div className="relative h-full glass-morphism p-8 rounded-3xl border border-white/10 border-b-white/15 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] hover:border-amber-500/40 transition-all duration-300 flex flex-col justify-between gap-6 overflow-hidden">
+                    <div className="absolute inset-0 bg-amber-500/10 rounded-[4px] blur-xl transition-all duration-500 group-hover:opacity-100 opacity-40"></div>
+                    <div className="relative h-full bg-[#111116] p-8 rounded-[4px] border border-white/12 hover:border-amber-500/45 transition-all duration-300 flex flex-col justify-between gap-6 overflow-hidden">
                       <div className="relative z-10">
-                        <div className="size-12 rounded-2xl bg-amber-500/15 border border-amber-500/20 flex items-center justify-center mb-5 text-amber-400">
+                        <div className="size-12 rounded-[4px] bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mb-5 text-amber-400">
                           <Plus size={22} />
                         </div>
                         <h3 className="text-2xl font-extrabold text-white mb-2">Host a Session</h3>
@@ -149,7 +160,7 @@ const MusicPage = () => {
                       </div>
                       <button 
                         onClick={createRoom} 
-                        className="btn-primary w-full py-3.5 rounded-xl text-sm font-bold shadow-[0_0_20px_rgba(245,158,11,0.25)] transition-all"
+                        className="btn-primary w-full py-3.5 !rounded-[4px] text-sm font-bold shadow-[0_0_20px_rgba(245,158,11,0.25)] transition-all"
                       >
                         Create Party Room
                       </button>
@@ -158,10 +169,10 @@ const MusicPage = () => {
 
                   {/* Join Party Card */}
                   <div className="relative group">
-                    <div className="absolute inset-0 bg-white/5 rounded-3xl blur-xl transition-all duration-500 group-hover:opacity-100 opacity-40"></div>
-                    <div className="relative h-full glass-morphism p-8 rounded-3xl border border-white/10 border-b-white/15 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] hover:border-white/20 transition-all duration-300 flex flex-col justify-between gap-6 overflow-hidden">
+                    <div className="absolute inset-0 bg-white/5 rounded-[4px] blur-xl transition-all duration-500 group-hover:opacity-100 opacity-40"></div>
+                    <div className="relative h-full bg-[#111116] p-8 rounded-[4px] border border-white/12 hover:border-white/25 transition-all duration-300 flex flex-col justify-between gap-6 overflow-hidden">
                       <div className="relative z-10">
-                        <div className="size-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-5 text-zinc-300">
+                        <div className="size-12 rounded-[4px] bg-white/5 border border-white/15 flex items-center justify-center mb-5 text-zinc-300">
                           <Radio size={22} />
                         </div>
                         <h3 className="text-2xl font-extrabold text-white mb-2">Join an Existing Party</h3>
@@ -176,13 +187,13 @@ const MusicPage = () => {
                             placeholder="e.g. room-7429..."
                             value={joinInput}
                             onChange={(e) => setJoinInput(e.target.value)}
-                            className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 text-white placeholder-zinc-500 outline-none focus:border-amber-500 text-sm font-mono"
+                            className="w-full bg-white/[0.04] border border-white/15 rounded-[4px] px-4 py-3 text-white placeholder-zinc-500 outline-none focus:border-amber-500 text-sm font-mono"
                           />
                         </div>
                         <button 
                           type="submit" 
                           disabled={!joinInput.trim()} 
-                          className="btn-secondary px-6 py-3 rounded-xl text-sm font-bold shrink-0 disabled:opacity-40"
+                          className="btn-secondary px-6 py-3 !rounded-[4px] text-sm font-bold shrink-0 disabled:opacity-40"
                         >
                           Join Party
                         </button>
@@ -199,7 +210,7 @@ const MusicPage = () => {
                   </h2>
                   
                   {activeMusicRooms.length === 0 ? (
-                    <div className="glass-morphism p-10 rounded-3xl border border-white/5 border-b-white/10 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] flex items-center justify-center text-center">
+                    <div className="bg-[#111116] p-10 rounded-[4px] border border-white/10 flex items-center justify-center text-center">
                       <EmptyState
                         title="The party floor is quiet"
                         message="There are no public parties currently active. Start the first session and invite your crew!"
@@ -210,12 +221,12 @@ const MusicPage = () => {
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                       {activeMusicRooms.map((room) => (
-                        <motion.div 
+                        <Motion.div 
                           key={room.roomId}
                           layout
                           initial={{ opacity: 0, scale: 0.95 }}
                           animate={{ opacity: 1, scale: 1 }}
-                          className="glass-morphism p-5 rounded-2xl flex flex-col items-center gap-4 shadow-xl border border-white/10 border-b-white/15 group overflow-hidden relative hover-lift"
+                          className="bg-[#111116] p-5 rounded-[4px] flex flex-col items-center gap-4 shadow-xl border border-white/12 group overflow-hidden relative hover-lift"
                         >
 
                           {room.currentVideo && (
@@ -224,7 +235,7 @@ const MusicPage = () => {
                             </div>
                           )}
                           <div className="relative z-10 w-full flex flex-col items-center text-center">
-                            <div className="size-16 rounded-2xl bg-zinc-900 flex items-center justify-center mb-2 overflow-hidden border border-white/10 shadow-lg">
+                            <div className="size-16 rounded-[4px] bg-zinc-900 flex items-center justify-center mb-2 overflow-hidden border border-white/15 shadow-lg">
                                {room.currentVideo ? (
                                  <img src={room.currentVideo.thumbnail} className="w-full h-full object-cover" alt="" />
                                ) : (
@@ -241,19 +252,16 @@ const MusicPage = () => {
                             {room.host === authUser._id ? (
                               <div className="mt-4 w-full flex gap-2">
                                 <button 
-                                  onClick={() => {
-                                    useMusicStore.setState({ roomId: room.roomId, isPlayerOpen: true });
-                                    useAuthStore.getState().socket.emit("joinMusicRoom", { roomId: room.roomId });
-                                  }}
-                                  className="w-full btn-primary py-2 rounded-xl text-xs font-bold"
+                                  onClick={() => joinRoom(room.roomId)}
+                                  className="w-full btn-primary py-2 !rounded-[3px] text-xs font-bold"
                                 >
                                   Return
                                 </button>
                                 <button 
                                   onClick={() => {
-                                    useAuthStore.getState().socket.emit("leaveMusicRoom", { roomId: room.roomId });
+                                    useAuthStore.getState().socket.emit("closeMusicRoom", { roomId: room.roomId });
                                   }}
-                                  className="w-full py-2 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white text-xs font-semibold border border-red-500/20 transition-colors"
+                                  className="w-full py-2 rounded-[3px] bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white text-xs font-semibold border border-red-500/30 transition-colors"
                                 >
                                   Close
                                 </button>
@@ -261,20 +269,20 @@ const MusicPage = () => {
                             ) : (
                               <button 
                                 onClick={() => joinRoom(room.roomId)}
-                                className="mt-4 w-full btn-primary py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md"
+                                className="mt-4 w-full btn-primary py-2.5 !rounded-[3px] text-xs font-bold flex items-center justify-center gap-1.5 shadow-md"
                               >
                                 <Play size={14} /> Join Party
                               </button>
                             )}
                           </div>
-                        </motion.div>
+                        </Motion.div>
                       ))}
                     </div>
                   )}
                 </div>
               </div>
             )}
-          </motion.div>
+          </Motion.div>
         </AnimatePresence>
       </div>
     </div>
